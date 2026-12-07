@@ -1,4 +1,3 @@
-const Ocktokit = require("@octokit/rest");
 const Menu = require("terminal-menu");
 const { execFileSync } = require("child_process");
 const parse = require("parse-github-repo-url");
@@ -6,7 +5,15 @@ const parse = require("parse-github-repo-url");
 class Pullit {
   constructor() {
     this.init();
-    this.octokit = new Ocktokit();
+  }
+
+  getOctokit() {
+    if (!this.octokitPromise) {
+      this.octokitPromise = import("@octokit/rest").then(
+        ({ Octokit }) => new Octokit()
+      );
+    }
+    return this.octokitPromise;
   }
 
   init() {
@@ -24,12 +31,14 @@ class Pullit {
   }
 
   fetch(id) {
-    return this.octokit.pulls
-      .get({
-        owner: this.owner,
-        repo: this.repo,
-        pull_number: id
-      })
+    return this.getOctokit()
+      .then(octokit =>
+        octokit.pulls.get({
+          owner: this.owner,
+          repo: this.repo,
+          pull_number: id
+        })
+      )
       .then(res => {
         const branch = res.data.head.ref;
         execFileSync("git", ["fetch", "origin", `pull/${id}/head:${branch}`]);
@@ -41,10 +50,12 @@ class Pullit {
   }
 
   fetchRequests() {
-    return this.octokit.pulls.list({
-      owner: this.owner,
-      repo: this.repo
-    });
+    return this.getOctokit().then(octokit =>
+      octokit.pulls.list({
+        owner: this.owner,
+        repo: this.repo
+      })
+    );
   }
 
   display() {
